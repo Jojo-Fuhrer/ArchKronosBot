@@ -29,15 +29,16 @@ CATEGORY_LABELS = {
 }
 
 CYBERSECURITY_KEYWORDS = re.compile(
-    r"\\b(?:cybersecurity|cyber security|infosec|ransomware|malware|"
+    r"\b(?:cybersecurity|cyber security|infosec|ransomware|malware|"
     r"phishing|vulnerabilit(?:y|ies)|data breach|data breaches|"
-    r"data leak|security breach|cyberattack|cyber attack|"
-    r"zero.day|exploit|credential theft|supply.chain attack)\\b",
+    r"data leak|security breach|breach(?:es)?|cyberattack(?:s)?|"
+    r"cyber attack(?:s)?|zero.day|exploit|credential theft|"
+    r"supply.chain attack|hacks?)\b",
     re.IGNORECASE,
 )
 HACKATHON_KEYWORDS = re.compile(
-    r"\\b(?:hackathon|hackathons|hack day|innovation challenge|"
-    r"startup competition|coding competition)\\b",
+    r"\b(?:hackathon|hackathons|hack day|innovation challenge|"
+    r"startup competition|coding competition)\b",
     re.IGNORECASE,
 )
 
