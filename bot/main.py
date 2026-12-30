@@ -1,11 +1,10 @@
-
 import logging
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from bot.config import DISCORD_TOKEN, GUILD_ID, DEFAULT_LANGUAGE
+from bot.config import DISCORD_TOKEN, GUILD_ID
 from bot.database.connection import initialize_database
 from bot.utils.i18n import get_user_language
 
@@ -39,7 +38,8 @@ MESSAGES = {
             "`/todo` - Gestion des tâches.\n"
             "`/remind` - Gestion des rappels.\n"
             "`/language` - Préférences linguistiques.\n"
-            "`/timer` - Chronomètre personnel."
+            "`/timer` - Chronomètre personnel.\n"
+            "`/news` - Actualités cyber, innovation et hackathons."
         ),
     },
 
@@ -63,7 +63,8 @@ MESSAGES = {
             "`/todo` - Task management.\n"
             "`/remind` - Reminder management.\n"
             "`/language` - Language preferences.\n"
-            "`/timer` - Personal timer."
+            "`/timer` - Personal timer.\n"
+            "`/news` - Cybersecurity, innovation and hackathon news."
         ),
     },
 }
@@ -96,6 +97,7 @@ class ArchKronosBot(commands.Bot):
             ("bot.commands.utility", "Utility"),
             ("bot.commands.preferences", "Preferences"),
             ("bot.commands.timer", "Timer"),
+            ("bot.commands.news", "Community News"),
         ]
 
         for extension, module_name in modules:
@@ -132,7 +134,7 @@ class ArchKronosBot(commands.Bot):
 
         activity = discord.Activity(
             type=discord.ActivityType.watching,
-            name="CTF Operations | ArchKronos",
+            name="CTF | Innovation | Community",
         )
 
         await self.change_presence(
@@ -153,9 +155,14 @@ async def ping(interaction: discord.Interaction):
     language = await get_user_language(interaction.user.id)
     latency = round(bot.latency * 1000)
 
+    messages = {
+        "fr": "Pong ! ArchKronosBot est opérationnel.",
+        "en": "Pong! ArchKronosBot is operational.",
+    }
+
     await interaction.response.send_message(
         f"ARCHKRONOS\n"
-        f"{MESSAGES[language]['ping']}\n"
+        f"{messages.get(language, messages['fr'])}\n"
         f"Latency: {latency} ms",
         ephemeral=True,
     )
@@ -179,8 +186,6 @@ async def help_command(
     language: app_commands.Choice[str] | None = None,
 ):
 
-    # An explicit choice overrides the saved preference.
-    # Without a choice, use the member's saved language.
     selected_language = (
         language.value
         if language
