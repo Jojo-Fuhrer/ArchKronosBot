@@ -26,7 +26,10 @@ class NewsCommands(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.service = NewsService(bot)
-        self._last_run = 0.0
+        # Do not run automatically immediately after every restart.
+        # A moderator can trigger the first check manually.
+        self._last_run = time.monotonic()
+        self._has_run = False
 
     async def cog_load(self):
         await self.service.initialize()
@@ -48,6 +51,7 @@ class NewsCommands(commands.Cog):
             return
 
         self._last_run = now
+        self._has_run = True
 
         try:
             sent = await self.service.publish_new_entries()
@@ -144,6 +148,26 @@ class NewsCommands(commands.Cog):
                 ephemeral=True,
             )
             return
+
+        now = time.monotonic()
+        elapsed = now - self._last_run
+
+        if self._has_run and elapsed < NEWS_INTERVAL_MINUTES * 60:
+            remaining_seconds = int(NEWS_INTERVAL_MINUTES * 60 - elapsed)
+            remaining_minutes = max(1, (remaining_seconds + 59) // 60)
+            await interaction.response.send_message(
+                (
+                    "A news check has already run during this interval. "
+                    f"Try again in approximately {remaining_minutes} minute(s)."
+                ),
+                ephemeral=True,
+            )
+            return
+
+        # Share the same interval gate with the scheduled worker so a
+        # manual run cannot be followed by an immediate automatic run.
+        self._last_run = now
+        self._has_run = True
 
         await interaction.response.defer(ephemeral=True)
 
