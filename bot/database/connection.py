@@ -1,4 +1,4 @@
-
+import os
 from pathlib import Path
 
 import aiosqlite
@@ -6,8 +6,20 @@ import aiosqlite
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-DATABASE_DIRECTORY = PROJECT_ROOT / "data"
-DATABASE_PATH = DATABASE_DIRECTORY / "archkronos.db"
+DEFAULT_DATABASE_PATH = PROJECT_ROOT / "data" / "archkronos.db"
+
+DATABASE_PATH_RAW = os.getenv("DATABASE_PATH", "").strip()
+
+if DATABASE_PATH_RAW:
+    DATABASE_PATH = Path(DATABASE_PATH_RAW).expanduser()
+
+    if not DATABASE_PATH.is_absolute():
+        DATABASE_PATH = PROJECT_ROOT / DATABASE_PATH
+else:
+    DATABASE_PATH = DEFAULT_DATABASE_PATH
+
+DATABASE_PATH = DATABASE_PATH.resolve()
+DATABASE_DIRECTORY = DATABASE_PATH.parent
 
 
 DATABASE_SCHEMA = """
@@ -140,9 +152,7 @@ async def initialize_database():
     async with aiosqlite.connect(DATABASE_PATH) as database:
         await database.execute("PRAGMA foreign_keys = ON")
         await database.execute("PRAGMA journal_mode = WAL")
-
         await database.executescript(DATABASE_SCHEMA)
-
         await database.commit()
 
 
@@ -152,7 +162,6 @@ async def get_connection():
     DATABASE_DIRECTORY.mkdir(parents=True, exist_ok=True)
 
     database = await aiosqlite.connect(DATABASE_PATH)
-
     database.row_factory = aiosqlite.Row
 
     await database.execute("PRAGMA foreign_keys = ON")
