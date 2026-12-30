@@ -28,50 +28,53 @@ if DEFAULT_LANGUAGE not in ("fr", "en"):
     DEFAULT_LANGUAGE = "fr"
 
 
-CYBER_NEWS_CHANNEL_ID_RAW = os.getenv("CYBER_NEWS_CHANNEL_ID", "").strip()
+NEWS_CHANNEL_ID_RAW = os.getenv("NEWS_CHANNEL_ID", "").strip()
 
-if CYBER_NEWS_CHANNEL_ID_RAW:
+if NEWS_CHANNEL_ID_RAW:
     try:
-        CYBER_NEWS_CHANNEL_ID = int(CYBER_NEWS_CHANNEL_ID_RAW)
-        if CYBER_NEWS_CHANNEL_ID <= 0:
+        NEWS_CHANNEL_ID = int(NEWS_CHANNEL_ID_RAW)
+        if NEWS_CHANNEL_ID <= 0:
             raise ValueError
     except ValueError as exc:
         raise RuntimeError(
-            "CYBER_NEWS_CHANNEL_ID doit être un identifiant Discord numérique valide."
+            "NEWS_CHANNEL_ID doit être un identifiant Discord numérique valide."
         ) from exc
 else:
-    CYBER_NEWS_CHANNEL_ID = None
+    NEWS_CHANNEL_ID = None
 
-CYBER_NEWS_FEEDS = tuple(
-    feed.strip()
-    for feed in os.getenv("CYBER_NEWS_FEEDS", "").split(",")
-    if feed.strip()
+
+def _read_feed_list(variable_name):
+    return tuple(
+        feed.strip()
+        for feed in os.getenv(variable_name, "").split(",")
+        if feed.strip()
+    )
+
+
+NEWS_FEEDS_BY_CATEGORY = (
+    ("cybersecurity", _read_feed_list("CYBERSECURITY_FEEDS")),
+    ("innovation", _read_feed_list("INNOVATION_FEEDS")),
+    ("hackathons", _read_feed_list("HACKATHON_FEEDS")),
 )
 
 try:
-    CYBER_NEWS_INTERVAL_MINUTES = int(
-        os.getenv("CYBER_NEWS_INTERVAL_MINUTES", "60").strip()
+    NEWS_INTERVAL_MINUTES = int(
+        os.getenv("NEWS_INTERVAL_MINUTES", "60").strip()
     )
 except ValueError as exc:
-    raise RuntimeError(
-        "CYBER_NEWS_INTERVAL_MINUTES doit être un nombre entier."
-    ) from exc
+    raise RuntimeError("NEWS_INTERVAL_MINUTES doit être un nombre entier.") from exc
 
-if not 15 <= CYBER_NEWS_INTERVAL_MINUTES <= 1440:
+if not 15 <= NEWS_INTERVAL_MINUTES <= 1440:
     raise RuntimeError(
-        "CYBER_NEWS_INTERVAL_MINUTES doit être compris entre 15 et 1440."
+        "NEWS_INTERVAL_MINUTES doit être compris entre 15 et 1440."
     )
 
 try:
-    CYBER_NEWS_MAX_PER_RUN = int(
-        os.getenv("CYBER_NEWS_MAX_PER_RUN", "5").strip()
+    NEWS_MAX_PER_RUN = int(
+        os.getenv("NEWS_MAX_PER_RUN", "5").strip()
     )
 except ValueError as exc:
-    raise RuntimeError(
-        "CYBER_NEWS_MAX_PER_RUN doit être un nombre entier."
-    ) from exc
+    raise RuntimeError("NEWS_MAX_PER_RUN doit être un nombre entier.") from exc
 
-if not 1 <= CYBER_NEWS_MAX_PER_RUN <= 10:
-    raise RuntimeError(
-        "CYBER_NEWS_MAX_PER_RUN doit être compris entre 1 et 10."
-    )
+if not 1 <= NEWS_MAX_PER_RUN <= 10:
+    raise RuntimeError("NEWS_MAX_PER_RUN doit être compris entre 1 et 10.")
