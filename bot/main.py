@@ -1,4 +1,3 @@
-
 import logging
 
 import discord
@@ -24,22 +23,23 @@ MESSAGES = {
         "help_title": "ARCHKRONOS - CENTRE DE COMMANDE",
         "help_text": (
             "**Commandes disponibles :**\n\n"
-            "`/ping` - Vérifier le fonctionnement du bot.\n"
-            "`/help` - Afficher cette aide.\n"
-            "`/team` - Gestion de l'équipe.\n"
-            "`/ctf` - Gestion des compétitions CTF.\n"
-            "`/challenge` - Gestion des challenges.\n"
-            "`/flag` - Gestion et validation des flags.\n"
-            "`/score` - Consulter les scores.\n"
-            "`/leaderboard` - Afficher le classement.\n"
-            "`/stats` - Statistiques de l'équipe.\n"
-            "`/note` - Notes techniques.\n"
-            "`/writeup` - Comptes rendus CTF.\n"
-            "`/resource` - Ressources techniques.\n"
-            "`/todo` - Gestion des tâches.\n"
-            "`/remind` - Gestion des rappels.\n"
-            "`/language` - Préférences linguistiques.\n"
-            "`/timer` - Chronomètre personnel."
+            "\`/ping\` - Vérifier le fonctionnement du bot.\n"
+            "\`/help\` - Afficher cette aide.\n"
+            "\`/team\` - Gestion de l'équipe.\n"
+            "\`/ctf\` - Gestion des compétitions CTF.\n"
+            "\`/challenge\` - Gestion des challenges.\n"
+            "\`/flag\` - Gestion et validation des flags.\n"
+            "\`/score\` - Consulter les scores.\n"
+            "\`/leaderboard\` - Afficher le classement.\n"
+            "\`/stats\` - Statistiques de l'équipe.\n"
+            "\`/note\` - Notes techniques.\n"
+            "\`/writeup\` - Comptes rendus CTF.\n"
+            "\`/resource\` - Ressources techniques.\n"
+            "\`/todo\` - Gestion des tâches.\n"
+            "\`/remind\` - Gestion des rappels.\n"
+            "\`/language\` - Préférences linguistiques.\n"
+            "\`/timer\` - Chronomètre personnel.\n"
+            "\`/news\` - Veille cybersécurité et hackathons."
         ),
     },
 
@@ -48,22 +48,23 @@ MESSAGES = {
         "help_title": "ARCHKRONOS - COMMAND CENTER",
         "help_text": (
             "**Available commands:**\n\n"
-            "`/ping` - Check bot availability.\n"
-            "`/help` - Display this help menu.\n"
-            "`/team` - Team management.\n"
-            "`/ctf` - CTF competition management.\n"
-            "`/challenge` - Challenge management.\n"
-            "`/flag` - Flag management and validation.\n"
-            "`/score` - Check scores.\n"
-            "`/leaderboard` - Display the leaderboard.\n"
-            "`/stats` - Team statistics.\n"
-            "`/note` - Technical notes.\n"
-            "`/writeup` - CTF writeups.\n"
-            "`/resource` - Technical resources.\n"
-            "`/todo` - Task management.\n"
-            "`/remind` - Reminder management.\n"
-            "`/language` - Language preferences.\n"
-            "`/timer` - Personal timer."
+            "\`/ping\` - Check bot availability.\n"
+            "\`/help\` - Display this help menu.\n"
+            "\`/team\` - Team management.\n"
+            "\`/ctf\` - CTF competition management.\n"
+            "\`/challenge\` - Challenge management.\n"
+            "\`/flag\` - Flag management and validation.\n"
+            "\`/score\` - Check scores.\n"
+            "\`/leaderboard\` - Display the leaderboard.\n"
+            "\`/stats\` - Team statistics.\n"
+            "\`/note\` - Technical notes.\n"
+            "\`/writeup\` - CTF writeups.\n"
+            "\`/resource\` - Technical resources.\n"
+            "\`/todo\` - Task management.\n"
+            "\`/remind\` - Reminder management.\n"
+            "\`/language\` - Language preferences.\n"
+            "\`/timer\` - Personal timer.\n"
+            "\`/news\` - Cybersecurity news and hackathons."
         ),
     },
 }
@@ -96,6 +97,7 @@ class ArchKronosBot(commands.Bot):
             ("bot.commands.utility", "Utility"),
             ("bot.commands.preferences", "Preferences"),
             ("bot.commands.timer", "Timer"),
+            ("bot.commands.news", "Cyber News"),
         ]
 
         for extension, module_name in modules:
@@ -179,8 +181,6 @@ async def help_command(
     language: app_commands.Choice[str] | None = None,
 ):
 
-    # An explicit choice overrides the saved preference.
-    # Without a choice, use the member's saved language.
     selected_language = (
         language.value
         if language
