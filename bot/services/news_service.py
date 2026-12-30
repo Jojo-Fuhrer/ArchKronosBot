@@ -433,8 +433,8 @@ class NewsService:
                                 embed.add_field(
                                     name="Topic",
                                     value=CATEGORY_LABELS.get(
-                                        category,
-                                        category.title(),
+                                        entry["category"],
+                                        entry["category"].title(),
                                     ),
                                     inline=True,
                                 )
@@ -462,7 +462,7 @@ class NewsService:
                                 sent_count += 1
                                 logger.info(
                                     "Published %s item from %s: %s",
-                                    category,
+                                    entry["category"],
                                     entry["source"],
                                     entry["title"],
                                 )
