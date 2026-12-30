@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -26,6 +27,33 @@ CATEGORY_LABELS = {
     "innovation": "Innovation",
     "hackathons": "Hackathons",
 }
+
+CYBERSECURITY_KEYWORDS = re.compile(
+    r"\b(?:cybersecurity|cyber security|infosec|ransomware|malware|"
+    r"phishing|vulnerabilit(?:y|ies)|data breach|data breaches|"
+    r"data leak|security breach|breach(?:es)?|cyberattack(?:s)?|"
+    r"cyber attack(?:s)?|zero.day|exploit|credential theft|"
+    r"supply.chain attack|hacks?)\b",
+    re.IGNORECASE,
+)
+HACKATHON_KEYWORDS = re.compile(
+    r"\b(?:hackathon|hackathons|hack day|innovation challenge|"
+    r"startup competition|coding competition)\b",
+    re.IGNORECASE,
+)
+
+
+def _classify_entry(title, summary, feed_category):
+    """Prefer an article's subject over the broad category of its feed."""
+    text = f"{title} {summary}"
+
+    if HACKATHON_KEYWORDS.search(text):
+        return "hackathons"
+
+    if CYBERSECURITY_KEYWORDS.search(text):
+        return "cybersecurity"
+
+    return feed_category
 
 
 class _HTMLTextExtractor(HTMLParser):
@@ -125,7 +153,7 @@ def _parse_feed(xml_content, fallback_source, category):
                 "url": link.strip(),
                 "summary": _plain_text(summary)[:700],
                 "source": source[:150],
-                "category": category,
+                "category": _classify_entry(title, summary, category),
             }
         )
 
@@ -151,18 +179,33 @@ class NewsService:
                     title TEXT NOT NULL,
                     source TEXT NOT NULL DEFAULT '',
                     category TEXT NOT NULL DEFAULT 'cybersecurity',
-                    published_to_discord_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    published_to_discord_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    delivery_status TEXT NOT NULL DEFAULT 'published',
+                    claim_started_at TEXT
                 )
                 """
             )
 
-            # Keep the service compatible with an earlier test database.
+            # Migrate databases created by earlier versions without resetting
+            # their published URLs. Existing rows remain marked as published.
             cursor = await database.execute("PRAGMA table_info(published_news)")
             columns = {row[1] for row in await cursor.fetchall()}
+
             if "category" not in columns:
                 await database.execute(
                     "ALTER TABLE published_news "
                     "ADD COLUMN category TEXT NOT NULL DEFAULT 'cybersecurity'"
+                )
+
+            if "delivery_status" not in columns:
+                await database.execute(
+                    "ALTER TABLE published_news "
+                    "ADD COLUMN delivery_status TEXT NOT NULL DEFAULT 'published'"
+                )
+
+            if "claim_started_at" not in columns:
+                await database.execute(
+                    "ALTER TABLE published_news ADD COLUMN claim_started_at TEXT"
                 )
 
             await database.commit()
@@ -202,25 +245,116 @@ class NewsService:
             logger.exception("Could not read a %s feed.", category)
             return []
 
-    async def _was_published(self, database, url):
+    async def _claim_entry(self, database, entry):
+        """
+        Atomically reserve an URL before sending it to Discord.
+
+        BEGIN IMMEDIATE serializes reservations across bot processes sharing
+        the same SQLite database. A stale reservation is retried after 15 min.
+        """
+        await database.execute("BEGIN IMMEDIATE")
+
         cursor = await database.execute(
-            "SELECT 1 FROM published_news WHERE url = ?",
-            (url,),
+            """
+            SELECT delivery_status, claim_started_at
+            FROM published_news
+            WHERE url = ?
+            """,
+            (entry["url"],),
         )
-        return await cursor.fetchone() is not None
+        row = await cursor.fetchone()
+
+        if row is not None:
+            delivery_status, claim_started_at = row
+
+            if delivery_status == "published":
+                await database.commit()
+                return False
+
+            if delivery_status == "pending" and claim_started_at:
+                cursor = await database.execute(
+                    """
+                    SELECT
+                        julianday('now') - julianday(?) < (15.0 / 1440.0)
+                    """,
+                    (claim_started_at,),
+                )
+                claim_is_recent = bool((await cursor.fetchone())[0])
+
+                if claim_is_recent:
+                    await database.commit()
+                    return False
+
+            await database.execute(
+                """
+                UPDATE published_news
+                SET title = ?,
+                    source = ?,
+                    category = ?,
+                    delivery_status = 'pending',
+                    claim_started_at = CURRENT_TIMESTAMP
+                WHERE url = ?
+                """,
+                (
+                    entry["title"],
+                    entry["source"],
+                    entry["category"],
+                    entry["url"],
+                ),
+            )
+        else:
+            await database.execute(
+                """
+                INSERT INTO published_news (
+                    url,
+                    title,
+                    source,
+                    category,
+                    delivery_status,
+                    claim_started_at
+                )
+                VALUES (?, ?, ?, ?, 'pending', CURRENT_TIMESTAMP)
+                """,
+                (
+                    entry["url"],
+                    entry["title"],
+                    entry["source"],
+                    entry["category"],
+                ),
+            )
+
+        await database.commit()
+        return True
 
     async def _mark_published(self, database, entry):
         await database.execute(
             """
-            INSERT OR IGNORE INTO published_news (url, title, source, category)
-            VALUES (?, ?, ?, ?)
+            UPDATE published_news
+            SET title = ?,
+                source = ?,
+                category = ?,
+                delivery_status = 'published',
+                published_to_discord_at = CURRENT_TIMESTAMP,
+                claim_started_at = NULL
+            WHERE url = ?
             """,
             (
-                entry["url"],
                 entry["title"],
                 entry["source"],
                 entry["category"],
+                entry["url"],
             ),
+        )
+        await database.commit()
+
+    async def _release_claim(self, database, url):
+        """Allow a failed Discord delivery to be retried on the next run."""
+        await database.execute(
+            """
+            DELETE FROM published_news
+            WHERE url = ? AND delivery_status = 'pending'
+            """,
+            (url,),
         )
         await database.commit()
 
@@ -278,10 +412,7 @@ class NewsService:
                                 if sent_count >= NEWS_MAX_PER_RUN:
                                     return sent_count
 
-                                if await self._was_published(
-                                    database,
-                                    entry["url"],
-                                ):
+                                if not await self._claim_entry(database, entry):
                                     continue
 
                                 description = (
@@ -302,8 +433,8 @@ class NewsService:
                                 embed.add_field(
                                     name="Topic",
                                     value=CATEGORY_LABELS.get(
-                                        category,
-                                        category.title(),
+                                        entry["category"],
+                                        entry["category"].title(),
                                     ),
                                     inline=True,
                                 )
@@ -324,13 +455,14 @@ class NewsService:
                                         "Could not publish news item: %s",
                                         entry["url"],
                                     )
+                                    await self._release_claim(database, entry["url"])
                                     continue
 
                                 await self._mark_published(database, entry)
                                 sent_count += 1
                                 logger.info(
                                     "Published %s item from %s: %s",
-                                    category,
+                                    entry["category"],
                                     entry["source"],
                                     entry["title"],
                                 )
